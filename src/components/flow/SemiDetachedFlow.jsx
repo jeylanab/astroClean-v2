@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { calculateTotal, pricingConfig } from '../../data/pricingConfig';
 import { trackLead, PIXEL_NOSCRIPT_SRC } from '../../metaPixel';
+import { sendLeadEmail } from '../../leadEmail';
+import PriceTeaser from '../PriceTeaser';
 
 // Asset Imports
 import extentionImg from '../../assets/extention.png';
@@ -96,7 +98,7 @@ const SemiDetachedFlow = ({ propertyInfo, onBack }) => {
   };
 
   const next = () => setStep(s => s + 1);
-  const prev = () => setStep(s => s - 1);
+  const prev = () => setStep(s => (s === 2.5 ? 2 : s === 14 && formData.bedrooms === '6+' ? 2.5 : s - 1));
 
   const toggleExtension = (id) => {
     const current = formData.extensionTypes;
@@ -220,7 +222,7 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
           </div>
           <div className="flex flex-col gap-3 max-w-md">
             <button
-              onClick={() => setStep(15)}
+              onClick={() => setStep(14)}
               className="drop-in drop-in-3 w-full p-5 rounded-2xl border-2 border-blue-700 bg-blue-700/10 hover:bg-blue-700 group transition-all text-left flex gap-4 items-center"
             >
               <span className="bg-blue-700 text-[#010191] group-hover:bg-[#010191] group-hover:text-blue-700 w-7 h-7 flex-shrink-0 flex items-center justify-center rounded font-black text-[10px]">A</span>
@@ -459,8 +461,8 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
         </div>
       )}
 
-      {/* Step 14: Final Price */}
-        {step === 14 && (
+      {/* Step 15: Final Price */}
+        {step === 15 && (
 <div className="flex flex-col h-full">
   <h2 className="drop-in drop-in-1 text-3xl md:text-4xl font-black uppercase mb-1 text-blue-800">
     Instant Quote
@@ -520,15 +522,24 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
 </div>
         )}
 
-      {/* Step 15: Contact Details */}
-      {step === 15 && (
+      {/* Step 14: Lead Capture */}
+      {step === 14 && (
         <div className="flex flex-col h-full">
-          <h2 className="drop-in drop-in-1 text-2xl md:text-3xl font-black uppercase mb-8 leading-tight text-blue">Your Details*</h2>
+          <h2 className="drop-in drop-in-1 text-2xl md:text-3xl font-black uppercase mb-3 leading-tight text-blue">
+            {formData.bedrooms === '6+' ? 'Your Details*' : 'Your personalised quote is ready!'}
+          </h2>
+          <p className="drop-in drop-in-2 text-sm font-bold text-blue/50 mb-8 max-w-sm">
+            {formData.bedrooms === '6+'
+              ? 'Enter your details below and we will contact you with your price.'
+              : 'Enter your details below to view your instant window cleaning quote.'}
+          </p>
+          {formData.bedrooms !== '6+' && <PriceTeaser />}
           <div className="grid gap-6 max-w-sm w-full">
             <div className="drop-in drop-in-2">
               <input
                 type="text"
                 placeholder="Full Name*"
+                defaultValue={formData.firstName || ''}
                 className={`${errors.firstName ? inputError : inputBase} text-xl`}
                 onChange={(e) => { setErrors(err => ({ ...err, firstName: '' })); }}
                 id="input-firstName"
@@ -539,7 +550,7 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
               <input
                 type="tel"
                 placeholder="Phone Number*"
-                defaultValue="+44 "
+                defaultValue={formData.phone || '+44 '}
                 id="input-phone"
                 className={`${errors.phone ? inputError : inputBase} text-xl pl-16`}
                 style={{ backgroundImage: 'url("https://flagcdn.com/w20/gb.png")', backgroundRepeat: 'no-repeat', backgroundPosition: '16px center' }}
@@ -548,7 +559,7 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
               {errors.phone && <p key={shakeKey} className={`${errMsg} shake`}>{errors.phone}</p>}
             </div>
             <button
-              onClick={() => {
+              onClick={async () => {
                 const firstName = document.getElementById('input-firstName')?.value?.trim();
                 const phone = document.getElementById('input-phone')?.value?.trim();
                 const newErrors = {};
@@ -561,11 +572,16 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
                   setErrors({});
                   // ✅ Save to formData so step 16 can access after unmount
                   setFormData(prev => ({ ...prev, firstName, phone }));
-                  next();
+                  const big = formData.bedrooms === '6+';
+                  setSending(true);
+                  await sendLeadEmail({ ...formData, firstName, phone }, big ? null : price2Monthly, big ? null : priceMonthly);
+                  setSending(false);
+                  setStep(big ? 16 : 15);
                 }
               }}
+              disabled={sending}
               className="drop-in drop-in-5 bg-blue-700 text-[#010191] py-4 rounded-xl font-black text-lg mt-4 hover:bg-blue transition-all uppercase tracking-wide"
-            >Next</button>
+            >{sending ? 'Please wait…' : formData.bedrooms === '6+' ? 'Next' : 'View My Quote'}</button>
           </div>
         </div>
       )}
@@ -644,9 +660,11 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
           <button onClick={step === 2 ? onBack : prev} className="bg-blue/10 text-blue/50 p-3 rounded-xl hover:bg-blue hover:text-[#010191] transition-all shadow-sm active:scale-90">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
           </button>
+          {step % 1 === 0 && step !== 14 && step !== 15 && (
           <button onClick={next} className="bg-blue-700 text-[#010191] p-3 rounded-xl hover:bg-blue transition-all shadow-md active:scale-90">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button>
+          )}
         </div>
       )}
 
