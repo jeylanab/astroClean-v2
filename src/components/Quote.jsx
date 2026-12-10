@@ -49,7 +49,7 @@ const Quote = () => {
   };
 
   return (
-    <div className="w-full min-h-[100dvh] flex items-center justify-center font-sans overflow-x-hidden text-[#010191]">
+    <div className={`w-full min-h-[100dvh] flex ${currentStep === 'intro' ? 'items-start pt-24' : 'items-center'} justify-center font-sans overflow-x-hidden text-[#010191]`}>
 
       {/* STEP 0: Intro Screen */}
       {currentStep === 'intro' && (
@@ -86,7 +86,7 @@ const Quote = () => {
 
       {/* STEP 2: Individual Flow Transitions */}
       <div className={`w-full max-w-4xl ${currentStep !== 'entrance' && currentStep !== 'intro' ? 'block' : 'hidden'}`}>
-        
+
         {currentStep === 'detached' && (
           <DetachedFlow propertyInfo={propertyData['detached']} onBack={handleBackToStart} />
         )}
