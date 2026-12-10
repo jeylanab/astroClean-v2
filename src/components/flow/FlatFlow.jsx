@@ -115,6 +115,7 @@ Price Per Clean : £${formData.frequency === 'monthly' ? priceMonthly : price2Mo
       {
         to_name:   'Astro Clean',
         from_name: formData.firstName,
+        email_subject: `BOOKED - ${formData.firstName}`,
         message,
       }
     );

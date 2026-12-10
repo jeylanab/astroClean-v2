@@ -55,6 +55,7 @@ export const sendLeadEmail = async (data, price2Monthly, priceMonthly) => {
     await window.emailjs.send(SERVICE_ID, TEMPLATE_ID, {
       to_name: 'Astro Clean',
       from_name: data.firstName,
+      is_lead: true,
       message,
     });
     lastSent = message;
